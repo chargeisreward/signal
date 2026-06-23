@@ -1,0 +1,34 @@
+# Signal Dashboard 服务 systemd 配置
+# 部署位置：/etc/systemd/system/signal-dashboard.service
+#
+# 启动：sudo systemctl start signal-dashboard
+# 开机自启：sudo systemctl enable signal-dashboard
+# 查看状态：sudo systemctl status signal-dashboard
+# 查看日志：sudo journalctl -u signal-dashboard -f
+
+[Unit]
+Description=Signal Dashboard - Loop Engineering 产业认知仪表盘
+After=network.target
+
+[Service]
+Type=simple
+User=ubuntu
+Group=ubuntu
+WorkingDirectory=/home/ubuntu/loopeng
+Environment="PYTHONUNBUFFERED=1"
+Environment="PYTHONPATH=/home/ubuntu/loopeng"
+Environment="DASHBOARD_PORT=8005"
+Environment="FEEDBACK_DB_PATH=/home/ubuntu/loopeng/report_engine/data/reports.db"
+Environment="POSTGRES_HOST=localhost"
+Environment="POSTGRES_PORT=5432"
+Environment="POSTGRES_DB=loopengneering"
+Environment="POSTGRES_USER=loop"
+Environment="POSTGRES_PASSWORD=change_me_in_production"
+ExecStart=/usr/bin/python3 -m uvicorn dashboard.api:app --host 127.0.0.1 --port 8005
+Restart=on-failure
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

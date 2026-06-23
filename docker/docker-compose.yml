@@ -1,0 +1,279 @@
+# =============================================================================
+# Loop Engineering 产业版 — Docker Compose 配置
+# 包含 7 个服务：s3-service / kg-service / report-service / feedback-service
+#              / postgres / neo4j / redis / minio / nginx
+# =============================================================================
+# 使用方式：
+#   docker-compose up -d          # 启动所有服务
+#   docker-compose logs -f s3     # 查看 S3 服务日志
+#   docker-compose down           # 停止所有服务
+# =============================================================================
+
+version: "3.9"
+
+services:
+  # ---- 数据库：Postgres ----
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: loopeng_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-loopengneering}
+      POSTGRES_USER: ${POSTGRES_USER:-loop}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-loop} -d ${POSTGRES_DB:-loopengneering}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - loopeng_net
+
+  # ---- 图数据库：Neo4j ----
+  neo4j:
+    image: neo4j:5-community
+    container_name: loopeng_neo4j
+    restart: unless-stopped
+    environment:
+      NEO4J_AUTH: ${NEO4J_USER:-neo4j}/${NEO4J_PASSWORD:-change_me}
+      NEO4J_PLUGINS: '["apoc"]'
+      NEO4J_dbms_security_procedures_unrestricted: apoc.*
+      NEO4J_dbms_memory_heap_max__size: 1G
+    ports:
+      - "7474:7474"                         # HTTP Browser
+      - "7687:7687"                         # Bolt
+    volumes:
+      - neo4j_data:/data
+      - neo4j_logs:/logs
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O - http://localhost:7474 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks:
+      - loopeng_net
+
+  # ---- 缓存与队列：Redis ----
+  redis:
+    image: redis:7-alpine
+    container_name: loopeng_redis
+    restart: unless-stopped
+    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks:
+      - loopeng_net
+
+  # ---- 对象存储：MinIO ----
+  minio:
+    image: minio/minio:latest
+    container_name: loopeng_minio
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:-loopengneering}
+      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:-change_me}
+    ports:
+      - "9000:9000"                         # S3 API
+      - "9001:9001"                         # Console
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks:
+      - loopeng_net
+
+  # ---- Layer 1: S3 Signal Scoring Service ----
+  s3-service:
+    build:
+      context: ./s3-service
+      dockerfile: Dockerfile
+    container_name: loopeng_s3
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      - POSTGRES_HOST=postgres
+      - REDIS_HOST=redis
+      - MINIO_ENDPOINT=minio:9000
+    ports:
+      - "8001:8001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - ./s3-service:/app
+      - s3_logs:/app/logs
+    networks:
+      - loopeng_net
+    profiles: ["full", "s3"]
+
+  # ---- Layer 1: S3 Celery Worker (Ingest + Process) ----
+  s3-celery-worker:
+    build:
+      context: ./s3-service
+      dockerfile: Dockerfile
+    container_name: loopeng_s3_worker
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      - POSTGRES_HOST=postgres
+      - REDIS_HOST=redis
+      - MINIO_ENDPOINT=minio:9000
+    command: celery -A src.celery_app worker --loglevel=info --concurrency=4 -Q ingest,process,celery
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - ./s3-service:/app
+      - s3_logs:/app/logs
+    networks:
+      - loopeng_net
+    profiles: ["full", "s3"]
+
+  # ---- Layer 1: S3 Celery Beat (定时调度) ----
+  s3-celery-beat:
+    build:
+      context: ./s3-service
+      dockerfile: Dockerfile
+    container_name: loopeng_s3_beat
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      - POSTGRES_HOST=postgres
+      - REDIS_HOST=redis
+      - MINIO_ENDPOINT=minio:9000
+    command: celery -A src.celery_app beat --loglevel=info
+    depends_on:
+      redis:
+        condition: service_healthy
+    volumes:
+      - ./s3-service:/app
+      - s3_logs:/app/logs
+    networks:
+      - loopeng_net
+    profiles: ["full", "s3"]
+
+  # ---- Layer 2: Knowledge Graph Service ----
+  kg-service:
+    build:
+      context: ./kg-service
+      dockerfile: Dockerfile
+    container_name: loopeng_kg
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      - NEO4J_HOST=neo4j
+      - POSTGRES_HOST=postgres
+    ports:
+      - "8002:8002"
+    depends_on:
+      neo4j:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./kg-service:/app
+      - kg_logs:/app/logs
+    networks:
+      - loopeng_net
+    profiles: ["full", "kg"]
+
+  # ---- Layer 4: Report Generator Service ----
+  report-service:
+    build:
+      context: ./report-service
+      dockerfile: Dockerfile
+    container_name: loopeng_report
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      - POSTGRES_HOST=postgres
+      - REDIS_HOST=redis
+    ports:
+      - "8003:8003"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./report-service:/app
+      - report_logs:/app/logs
+    networks:
+      - loopeng_net
+    profiles: ["full", "report"]
+
+  # ---- Layer 5: Feedback Loop Service ----
+  feedback-service:
+    build:
+      context: ./feedback-service
+      dockerfile: Dockerfile
+    container_name: loopeng_feedback
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      - POSTGRES_HOST=postgres
+      - S3_SERVICE_URL=http://s3-service:8001
+      - KG_SERVICE_URL=http://kg-service:8002
+    ports:
+      - "8004:8004"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./feedback-service:/app
+      - feedback_logs:/app/logs
+    networks:
+      - loopeng_net
+    profiles: ["full", "feedback"]
+
+  # ---- Nginx 反向代理 ----
+  nginx:
+    image: nginx:alpine
+    container_name: loopeng_nginx
+    restart: unless-stopped
+    ports:
+      - "${NGINX_HTTP_PORT:-80}:80"
+    volumes:
+      - ./docker/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - s3-service
+      - kg-service
+      - report-service
+    networks:
+      - loopeng_net
+    profiles: ["full"]
+
+# ---- 网络 ----
+networks:
+  loopeng_net:
+    driver: bridge
+
+# ---- 数据卷 ----
+volumes:
+  postgres_data:
+  neo4j_data:
+  neo4j_logs:
+  redis_data:
+  minio_data:
+  s3_logs:
+  kg_logs:
+  report_logs:
+  feedback_logs:

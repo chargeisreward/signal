@@ -1,0 +1,537 @@
+# =============================================================================
+# Loop Engineering 产业版 — 信源配置文件
+# -----------------------------------------------------------------------------
+# 本文件定义所有产业信源的元数据与接入参数。
+# 启动时由 source_loader.py 读取并同步到 sources 表（upsert）。
+# 字段说明：
+#   sourceId           : 全局唯一 ID（src_ 前缀）
+#   sourceName         : 信源显示名
+#   sourceType         : rss / api / web / newsletter / social
+#   tier               : 1=一手 2=二手专业 3=高频弱信号
+#   url                : 信源主页或订阅地址
+#   authorityScore     : 信源权威性基准分 (0-1)
+#   reliabilityScore   : 历史准确率 (0-1)
+#   fetchInterval      : 抓取间隔（秒）
+#   active             : 是否启用
+#   config             : 信源特定配置（adapter 参数）
+#     adapter          : 适配器类型 rss / arxiv / sec / social / web
+#     feedUrl          : RSS/Atom 订阅地址
+#     categories       : arXiv 分类
+#     tickers          : SEC 监控股票代码
+#     subreddits       : Reddit 子版块
+#     tags             : 主题标签
+#     region           : US/CN/TW/KR/JP/EU/GLOBAL
+# =============================================================================
+
+sources:
+  # ===========================================================================
+  # Tier 1 — 一手信源（必接）
+  # ===========================================================================
+
+  - sourceId: src_sec_edgar
+    sourceName: SEC EDGAR
+    sourceType: api
+    tier: 1
+    url: "https://www.sec.gov/cgi-bin/browse-edgar"
+    authorityScore: 0.98
+    reliabilityScore: 0.95
+    fetchInterval: 1800
+    active: true
+    config:
+      adapter: sec
+      tickers:
+        - NVDA
+        - AMD
+        - MU
+        - AVGO
+        - ASML
+      formTypes:
+        - 10-Q
+        - 10-K
+        - 8-K
+      region: US
+      tags: [financial, filing, supply, demand]
+
+  - sourceId: src_arxiv_cs_ai
+    sourceName: arXiv cs.AI/cs.LG/cs.AR
+    sourceType: rss
+    tier: 1
+    url: "https://arxiv.org/list/cs.AI/recent"
+    authorityScore: 0.92
+    reliabilityScore: 0.88
+    fetchInterval: 3600
+    active: true
+    config:
+      adapter: arxiv
+      categories:
+        - cs.AI
+        - cs.LG
+        - cs.AR
+      feedUrl: "http://export.arxiv.org/rss/cs.AI"
+      region: GLOBAL
+      tags: [tech, algorithm, architecture]
+
+  - sourceId: src_skhynix_newsroom
+    sourceName: SK Hynix Newsroom
+    sourceType: rss
+    tier: 1
+    url: "https://news.skhynix.com/"
+    authorityScore: 0.95
+    reliabilityScore: 0.90
+    fetchInterval: 3600
+    active: true
+    config:
+      adapter: rss
+      feedUrl: "https://news.skhynix.com/feed"
+      region: KR
+      tags: [HBM, DRAM, memory, supply]
+
+  - sourceId: src_micron_ir
+    sourceName: Micron Investor Relations
+    sourceType: rss
+    tier: 1
+    url: "https://investors.micron.com/"
+    authorityScore: 0.95
+    reliabilityScore: 0.90
+    fetchInterval: 3600
+    active: true
+    config:
+      adapter: rss
+      feedUrl: "https://investors.micron.com/rss/news-releases.xml"
+      region: US
+      tags: [DRAM, NAND, HBM, supply]
+
+  - sourceId: src_samsung_ir
+    sourceName: Samsung IR News
+    sourceType: rss
+    tier: 1
+    url: "https://www.samsung.com/global/investor-relations/"
+    authorityScore: 0.94
+    reliabilityScore: 0.88
+    fetchInterval: 3600
+    active: true
+    config:
+      adapter: rss
+      feedUrl: "https://www.samsung.com/global/investor-relations/ir-news/rss.xml"
+      region: KR
+      tags: [memory, foundry, HBM, packaging]
+
+  - sourceId: src_asml_press
+    sourceName: ASML Press Releases
+    sourceType: rss
+    tier: 1
+    url: "https://www.asml.com/en/news/press-releases"
+    authorityScore: 0.96
+    reliabilityScore: 0.92
+    fetchInterval: 3600
+    active: true
+    config:
+      adapter: rss
+      feedUrl: "https://www.asml.com/en/rss/press-releases.xml"
+      region: EU
+      tags: [EUV, lithography, process, bottleneck]
+
+  - sourceId: src_nvidia_ir
+    sourceName: NVIDIA Investor Relations
+    sourceType: rss
+    tier: 1
+    url: "https://investor.nvidia.com/"
+    authorityScore: 0.97
+    reliabilityScore: 0.93
+    fetchInterval: 1800
+    active: true
+    config:
+      adapter: rss
+      feedUrl: "https://investor.nvidia.com/rss/news-releases.xml"
+      region: US
+      tags: [GPU, datacenter, AI, supply]
+
+  - sourceId: src_tsmc_monthly
+    sourceName: TSMC Monthly Revenue
+    sourceType: rss
+    tier: 1
+    url: "https://investor.tsmc.com/english/monthly-revenue"
+    authorityScore: 0.97
+    reliabilityScore: 0.94
+    fetchInterval: 86400
+    active: true
+    config:
+      adapter: rss
+      feedUrl: "https://news.google.com/rss/search?q=TSMC+monthly+revenue&hl=en&gl=US&ceid=US:en"
+      originalFeedUrl: "https://investor.tsmc.com/english/monthly-revenue"
+      region: TW
+      tags: [foundry, capacity, demand, leadingEdge]
+
+  # --- 公司财报扩展（北美 + 国内云厂商 Capex） ---
+  - sourceId: src_amazon_ir
+    sourceName: Amazon Investor Relations
+    sourceType: rss
+    tier: 1
+    url: "https://ir.aboutamazon.com/"
+    authorityScore: 0.95
+    reliabilityScore: 0.92
+    fetchInterval: 3600
+    active: true
+    config:
+      adapter: rss
+      feedUrl: "https://ir.aboutamazon.com/rss/news-releases.xml"
+      region: US
+      tags: [capex, cloud, AWS, datacenter]
+
+  - sourceId: src_alphabet_ir
+    sourceName: Alphabet Investor Relations
+    sourceType: rss
+    tier: 1
+    url: "https://abc.xyz/investor/"
+    authorityScore: 0.95
+    reliabilityScore: 0.92
+    fetchInterval: 3600
+    active: true
+    config:
+      adapter: rss
+      feedUrl: "https://abc.xyz/rss/press-release"
+      region: US
+      tags: [capex, cloud, GCP, AI]
+
+  - sourceId: src_meta_ir
+    sourceName: Meta Investor Relations
+    sourceType: rss
+    tier: 1
+    url: "https://investor.fb.com/"
+    authorityScore: 0.94
+    reliabilityScore: 0.90
+    fetchInterval: 3600
+    active: true
+    config:
+      adapter: rss
+      feedUrl: "https://investor.fb.com/rss/news-releases.xml"
+      region: US
+      tags: [capex, AI, datacenter, Llama]
+
+  - sourceId: src_microsoft_ir
+    sourceName: Microsoft Investor Relations
+    sourceType: rss
+    tier: 1
+    url: "https://www.microsoft.com/en-us/investor"
+    authorityScore: 0.95
+    reliabilityScore: 0.92
+    fetchInterval: 3600
+    active: true
+    config:
+      adapter: rss
+      feedUrl: "https://www.microsoft.com/en-us/investor/rss-feed.xml"
+      region: US
+      tags: [capex, Azure, OpenAI, cloud]
+
+  - sourceId: src_tencent_ir
+    sourceName: 腾讯投资者关系
+    sourceType: rss
+    tier: 1
+    url: "https://www.tencent.com/en-us/investors.html"
+    authorityScore: 0.93
+    reliabilityScore: 0.88
+    fetchInterval: 3600
+    active: true
+    config:
+      adapter: rss
+      feedUrl: "https://www.tencent.com/en-us/investors/rss.xml"
+      region: CN
+      tags: [capex, cloud, AI, gaming]
+
+  - sourceId: src_alibaba_ir
+    sourceName: 阿里巴巴投资者关系
+    sourceType: rss
+    tier: 1
+    url: "https://www.alibabagroup.com/en-US/ir-home"
+    authorityScore: 0.93
+    reliabilityScore: 0.88
+    fetchInterval: 3600
+    active: true
+    config:
+      adapter: rss
+      feedUrl: "https://www.alibabagroup.com/en-US/rss-news.xml"
+      region: CN
+      tags: [capex, cloud, AliCloud, AI]
+
+  - sourceId: src_baidu_ir
+    sourceName: 百度投资者关系
+    sourceType: rss
+    tier: 1
+    url: "https://ir.baidu.com/"
+    authorityScore: 0.92
+    reliabilityScore: 0.86
+    fetchInterval: 3600
+    active: true
+    config:
+      adapter: rss
+      feedUrl: "https://ir.baidu.com/rss/news-releases.xml"
+      region: CN
+      tags: [AI, cloud, autonomous, chip]
+
+  # ===========================================================================
+  # Tier 2 — 专业 Newsletter / RSS（推荐接入）
+  # ===========================================================================
+
+  - sourceId: src_semanalysis
+    sourceName: SemiAnalysis
+    sourceType: newsletter
+    tier: 2
+    url: "https://www.semianalysis.com/"
+    authorityScore: 0.88
+    reliabilityScore: 0.85
+    fetchInterval: 21600
+    active: true
+    config:
+      adapter: rss
+      feedUrl: "https://www.semianalysis.com/feed"
+      region: GLOBAL
+      tags: [semiconductor, AI, supplyChain, deepAnalysis]
+
+  - sourceId: src_stratechery
+    sourceName: Stratechery (Ben Thompson)
+    sourceType: newsletter
+    tier: 2
+    url: "https://stratechery.com/"
+    authorityScore: 0.85
+    reliabilityScore: 0.82
+    fetchInterval: 21600
+    active: true
+    config:
+      adapter: rss
+      feedUrl: "https://stratechery.com/feed/"
+      region: GLOBAL
+      tags: [strategy, tech, business]
+
+  - sourceId: src_trendforce
+    sourceName: TrendForce Free Briefing
+    sourceType: rss
+    tier: 2
+    url: "https://www.trendforce.com/"
+    authorityScore: 0.86
+    reliabilityScore: 0.84
+    fetchInterval: 21600
+    active: true
+    config:
+      adapter: rss
+      feedUrl: "https://www.trendforce.com/rss/news"
+      region: TW
+      tags: [memory, foundry, server, supplyDemand]
+
+  - sourceId: src_semi_market
+    sourceName: SEMI Market Data Pulse
+    sourceType: rss
+    tier: 2
+    url: "https://www.semi.org/en/products-services/market-data"
+    authorityScore: 0.87
+    reliabilityScore: 0.86
+    fetchInterval: 86400
+    active: true
+    config:
+      adapter: rss
+      feedUrl: "https://www.semi.org/en/rss/news"
+      region: GLOBAL
+      tags: [semiconductor, marketData, industry]
+
+  - sourceId: src_digitimes
+    sourceName: Digitimes
+    sourceType: rss
+    tier: 2
+    url: "https://www.digitimes.com/"
+    authorityScore: 0.80
+    reliabilityScore: 0.78
+    fetchInterval: 21600
+    active: true
+    config:
+      adapter: rss
+      feedUrl: "https://www.digitimes.com/rss.asp"
+      region: TW
+      tags: [ODM, packaging, supplyChain, taiwan]
+
+  - sourceId: src_the_information_ai
+    sourceName: The Information — AI
+    sourceType: newsletter
+    tier: 2
+    url: "https://www.theinformation.com/topic/ai"
+    authorityScore: 0.84
+    reliabilityScore: 0.80
+    fetchInterval: 21600
+    active: true
+    config:
+      adapter: rss
+      feedUrl: "https://www.theinformation.com/feed/topic/ai"
+      region: US
+      tags: [AI, exclusive, earlySignal]
+
+  # --- 第三方数据机构（算力链条核心锚） ---
+  - sourceId: src_idc
+    sourceName: "IDC — Press Releases"
+    sourceType: rss
+    tier: 2
+    url: "https://www.idc.com/"
+    authorityScore: 0.92
+    reliabilityScore: 0.88
+    fetchInterval: 7200
+    active: true
+    config:
+      adapter: rss
+      feedUrl: "https://www.idc.com/rss/pressReleases.jsp"
+      maxItems: 30
+      region: GLOBAL
+      tags: [AI Infrastructure, AI Servers, AI Chips, marketSize]
+
+  - sourceId: src_gartner
+    sourceName: "Gartner Newsroom"
+    sourceType: rss
+    tier: 2
+    url: "https://www.gartner.com/en/newsroom"
+    authorityScore: 0.91
+    reliabilityScore: 0.87
+    fetchInterval: 7200
+    active: true
+    config:
+      adapter: rss
+      feedUrl: "https://www.gartner.com/en/newsroom/press-releases/rss"
+      maxItems: 30
+      region: GLOBAL
+      tags: [AI spending, AI adoption, marketForecast]
+
+  - sourceId: src_caict
+    sourceName: 中国信通院
+    sourceType: rss
+    tier: 2
+    url: "http://www.caict.ac.cn/"
+    authorityScore: 0.90
+    reliabilityScore: 0.85
+    fetchInterval: 7200
+    active: true
+    config:
+      adapter: rss
+      feedUrl: "http://www.caict.ac.cn/rss/rss.xml"
+      maxItems: 30
+      region: CN
+      tags: [产业规模, 算力规划, 政策研究]
+
+  - sourceId: src_jll_research
+    sourceName: "JLL Research — Data Center"
+    sourceType: rss
+    tier: 2
+    url: "https://www.jll.com/"
+    authorityScore: 0.88
+    reliabilityScore: 0.84
+    fetchInterval: 7200
+    active: true
+    config:
+      adapter: rss
+      feedUrl: "https://www.jll.com/rss/research"
+      maxItems: 30
+      region: GLOBAL
+      tags: [datacenter, capacity, power, realEstate]
+
+  - sourceId: src_deloitte_insights
+    sourceName: "Deloitte Insights — Technology"
+    sourceType: rss
+    tier: 2
+    url: "https://www2.deloitte.com/us/en/insights/industry/technology"
+    authorityScore: 0.89
+    reliabilityScore: 0.85
+    fetchInterval: 7200
+    active: true
+    config:
+      adapter: rss
+      feedUrl: "https://www2.deloitte.com/us/en/rss.xml?article=technology"
+      maxItems: 30
+      region: GLOBAL
+      tags: [AI chips, inference, semiconductor]
+
+  - sourceId: src_goldman_insights
+    sourceName: "Goldman Sachs Insights"
+    sourceType: rss
+    tier: 2
+    url: "https://www.goldmansachs.com/insights/"
+    authorityScore: 0.93
+    reliabilityScore: 0.88
+    fetchInterval: 7200
+    active: true
+    config:
+      adapter: rss
+      feedUrl: "https://www.goldmansachs.com/rss/insights.xml"
+      maxItems: 30
+      region: GLOBAL
+      tags: [Token, AIDC, power, capex, agenticAI]
+
+  # ===========================================================================
+  # Tier 3 — 弱信号源（高频早信号）
+  # ===========================================================================
+
+  - sourceId: src_reddit_ml
+    sourceName: Reddit r/MachineLearning
+    sourceType: social
+    tier: 3
+    url: "https://www.reddit.com/r/MachineLearning/"
+    authorityScore: 0.45
+    reliabilityScore: 0.50
+    fetchInterval: 1800
+    active: true
+    config:
+      adapter: social
+      platform: reddit
+      subreddit: MachineLearning
+      feedUrl: "https://www.reddit.com/r/MachineLearning/.rss"
+      minScore: 50
+      region: GLOBAL
+      tags: [algorithm, model, research]
+
+  - sourceId: src_reddit_semicon
+    sourceName: Reddit r/Semiconductors
+    sourceType: social
+    tier: 3
+    url: "https://www.reddit.com/r/Semiconductors/"
+    authorityScore: 0.42
+    reliabilityScore: 0.48
+    fetchInterval: 1800
+    active: true
+    config:
+      adapter: social
+      platform: reddit
+      subreddit: Semiconductors
+      feedUrl: "https://www.reddit.com/r/Semiconductors/.rss"
+      minScore: 30
+      region: GLOBAL
+      tags: [semiconductor, industry, discussion]
+
+  - sourceId: src_hacker_news
+    sourceName: Hacker News
+    sourceType: social
+    tier: 3
+    url: "https://news.ycombinator.com/"
+    authorityScore: 0.50
+    reliabilityScore: 0.55
+    fetchInterval: 1800
+    active: true
+    config:
+      adapter: social
+      platform: hackernews
+      feedUrl: "https://news.ycombinator.com/rss"
+      minPoints: 100
+      region: GLOBAL
+      tags: [tech, community, earlySignal]
+
+  - sourceId: src_x_kol
+    sourceName: X (Twitter) AI Industry KOLs
+    sourceType: social
+    tier: 3
+    url: "https://x.com/"
+    authorityScore: 0.40
+    reliabilityScore: 0.45
+    fetchInterval: 900
+    active: false
+    config:
+      adapter: social
+      platform: twitter
+      kols:
+        - dylan522p
+        - gustavoeduardo
+        - CathieDWood
+      apiRequired: true
+      region: GLOBAL
+      tags: [AI, semiconductor, earlySignal, kol]

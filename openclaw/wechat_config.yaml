@@ -1,0 +1,84 @@
+# 微信公众号配置
+#
+# 微信公众号推送需要通过第三方服务（如 Server酱、企业微信机器人）实现，
+# 因为微信公众号 API 不支持主动推送消息给订阅用户（48小时限制）。
+#
+# 推荐方案：使用企业微信群机器人（Webhook）作为微信渠道的替代。
+
+# =============================================================================
+# 方案一：企业微信群机器人（推荐）
+# =============================================================================
+wechatWork:
+  # 是否启用企业微信群机器人
+  enabled: false
+
+  # 企业微信群机器人 Webhook URL
+  # 格式：https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=YOUR_KEY
+  webhookUrl: "https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=YOUR_KEY_HERE"
+
+  # 消息类型配置
+  messageTypes:
+    dailyReport:
+      enabled: true
+      format: "markdown"           # 企业微信支持 markdown
+      maxLength: 4096              # 企业微信 markdown 限制
+    eventAlert:
+      enabled: true
+      format: "text"
+      mentionList: []              # @的用户ID列表
+    conflictAlert:
+      enabled: true
+      format: "markdown"
+      priority: "high"
+    predictionValidation:
+      enabled: true
+      format: "markdown"
+      weeklyOnly: true
+
+  # 速率限制
+  rateLimit:
+    maxMessagesPerMinute: 20       # 企业微信限制：20/分钟
+    retryOnFailure: true
+    retryDelay: 3
+
+# =============================================================================
+# 方案二：Server酱（微信推送）
+# =============================================================================
+serverChan:
+  # 是否启用 Server酱
+  enabled: false
+
+  # Server酱 SendKey
+  # 获取地址：https://sct.ftqq.com/
+  sendKey: "YOUR_SENDKEY_HERE"
+
+  # 消息类型配置
+  messageTypes:
+    dailyReport:
+      enabled: true
+      title: "AI算力产业日报"
+      format: "markdown"
+    eventAlert:
+      enabled: true
+      title: "事件告警"
+      format: "markdown"
+    conflictAlert:
+      enabled: true
+      title: "冲突告警"
+      format: "markdown"
+
+  # 速率限制
+  rateLimit:
+    maxMessagesPerDay: 5           # 免费版限制：5/天
+    retryOnFailure: true
+    retryDelay: 10
+
+# =============================================================================
+# 部署检查清单（企业微信方案）
+# =============================================================================
+# [ ] 1. 创建企业微信群"AI算力产业分析"
+# [ ] 2. 在群设置中添加"群机器人"
+# [ ] 3. 复制机器人 Webhook URL
+# [ ] 4. 编辑 ~/.openclaw/openclaw.json，添加 wechatWork 配置
+# [ ] 5. 重启 OpenClaw Gateway
+# [ ] 6. 发送测试消息验证

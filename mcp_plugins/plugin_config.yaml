@@ -1,0 +1,179 @@
+# MCP 插件配置 — Loop Engineering 产业版
+#
+# 本文件描述 10 个 MCP 工具的配置和注册方式。
+# OpenClaw 通过 TypeScript 插件（loop-eng-tools）调用本 MCP 服务器。
+#
+# 架构：
+#   OpenClaw Agent
+#        ↓ (工具调用)
+#   loop-eng-tools (TypeScript 插件)
+#        ↓ (HTTP)
+#   mcp_server.py (FastAPI, 端口 8002)
+#        ↓ (HTTP)
+#   ├── s3_tools.py → S3 Service (端口 8001)
+#   ├── kg_tools.py → KG Service (端口 8000)
+#   └── report_tools.py → 本地文件系统
+
+# =============================================================================
+# MCP 工具服务器配置
+# =============================================================================
+server:
+  # MCP 工具服务器端口
+  port: 8002
+  # 启动命令
+  command: "uvicorn mcp_plugins.mcp_server:app --host 0.0.0.0 --port 8002"
+  # 健康检查端点
+  healthEndpoint: "http://localhost:8002/health"
+  # 工具列表端点
+  toolsEndpoint: "http://localhost:8002/tools"
+
+# =============================================================================
+# 依赖服务配置
+# =============================================================================
+services:
+  # S3 Service（信号采集评分系统）
+  s3:
+    baseUrl: "http://localhost:8001"
+    healthEndpoint: "http://localhost:8001/health"
+    description: "信号采集评分系统，提供信号/事件/冲突查询"
+
+  # KG Service（知识图谱服务）
+  kg:
+    baseUrl: "http://localhost:8000"
+    healthEndpoint: "http://localhost:8000/health"
+    description: "知识图谱服务，提供供应链/约束链/传导路径查询"
+
+# =============================================================================
+# 工具注册表（10 个工具）
+# =============================================================================
+tools:
+  # ---- S3 工具（3 个）----
+  - name: querySignals
+    category: s3
+    description: "查询 S3 信号列表（支持 minScore/signalType/company 等过滤）"
+    endpoint: "POST /tools/querySignals"
+
+  - name: queryEvents
+    category: s3
+    description: "查询 S3 事件列表（信号聚类后的事件）"
+    endpoint: "POST /tools/queryEvents"
+
+  - name: queryConflicts
+    category: s3
+    description: "查询 S3 冲突列表（信号间冲突）"
+    endpoint: "POST /tools/queryConflicts"
+
+  # ---- KG 工具（4 个）----
+  - name: querySupplyChain
+    category: kg
+    description: "查询公司或产品的供应链上下游"
+    endpoint: "POST /tools/querySupplyChain"
+
+  - name: queryConstraints
+    category: kg
+    description: "查询产品约束链（瓶颈/产能/技术节点约束）"
+    endpoint: "POST /tools/queryConstraints"
+
+  - name: queryPath
+    category: kg
+    description: "查询两个节点之间的传导路径"
+    endpoint: "POST /tools/queryPath"
+
+  - name: queryRegionIndustry
+    category: kg
+    description: "查询区域产业链结构"
+    endpoint: "POST /tools/queryRegionIndustry"
+
+  # ---- 报告工具（3 个）----
+  - name: generateReport
+    category: report
+    description: "生成产业分析报告（Markdown 格式）"
+    endpoint: "POST /tools/generateReport"
+
+  - name: pushReport
+    category: report
+    description: "推送报告到渠道（飞书/Telegram/微信/文件）"
+    endpoint: "POST /tools/pushReport"
+
+  - name: recordFeedback
+    category: report
+    description: "记录用户对报告的反馈"
+    endpoint: "POST /tools/recordFeedback"
+
+# =============================================================================
+# OpenClaw 插件注册
+# =============================================================================
+openclawPlugin:
+  # 插件 ID（对应 openclaw.json 中 plugins.entries.<id>）
+  id: "loop-eng-tools"
+  # 插件名称
+  name: "Loop Engineering Tools"
+  # 插件描述
+  description: "Loop Engineering 产业版工具集 — 10 个产业分析工具"
+  # 插件版本
+  version: "0.1.0"
+  # 插件入口（TypeScript 编译后的 JavaScript 文件）
+  entry: "./dist/index.js"
+  # 工具所有权声明（10 个工具）
+  contracts:
+    tools:
+      - querySignals
+      - queryEvents
+      - queryConflicts
+      - querySupplyChain
+      - queryConstraints
+      - queryPath
+      - queryRegionIndustry
+      - generateReport
+      - pushReport
+      - recordFeedback
+  # 配置 schema
+  configSchema:
+    type: object
+    properties:
+      mcpServerUrl:
+        type: string
+        default: "http://localhost:8002"
+        description: "MCP 工具服务器地址"
+    additionalProperties: false
+
+# =============================================================================
+# 部署步骤
+# =============================================================================
+deployment:
+  # 1. 启动 MCP 工具服务器
+  step1:
+    description: "启动 MCP 工具服务器"
+    command: "cd /home/ubuntu/loopeng && uvicorn mcp_plugins.mcp_server:app --host 0.0.0.0 --port 8002 &"
+
+  # 2. 安装 OpenClaw TypeScript 插件
+  step2:
+    description: "安装 OpenClaw TypeScript 插件"
+    command: "openclaw plugins install ./openclaw/plugins/loop-eng-tools"
+
+  # 3. 在 openclaw.json 中注册插件
+  step3:
+    description: "在 openclaw.json 中注册插件"
+    config: |
+      {
+        "plugins": {
+          "entries": {
+            "loop-eng-tools": {
+              "enabled": true,
+              "config": {
+                "mcpServerUrl": "http://localhost:8002"
+              }
+            }
+          }
+        }
+      }
+
+  # 4. 重启 OpenClaw
+  step4:
+    description: "重启 OpenClaw Gateway"
+    command: "openclaw restart"
+
+  # 5. 验证插件加载
+  step5:
+    description: "验证插件已加载"
+    command: "openclaw plugins inspect loop-eng-tools --runtime --json"

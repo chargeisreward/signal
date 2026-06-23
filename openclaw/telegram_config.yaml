@@ -1,0 +1,80 @@
+# Telegram Bot 配置
+#
+# 部署方式：
+# 1. 通过 @BotFather 创建 Telegram Bot，获取 Bot Token
+# 2. 创建 Telegram 频道或群组，将 Bot 添加为管理员
+# 3. 获取频道 Chat ID（可通过 @userinfobot 查询）
+# 4. 将本配置写入 ~/.openclaw/openclaw.json 的 channels.telegram 字段
+#
+# 配置示例（openclaw.json 片段）：
+# "channels": {
+#   "telegram": {
+#     "enabled": true,
+#     "botToken": "YOUR_BOT_TOKEN",
+#     "chatId": "YOUR_CHANNEL_CHAT_ID",
+#     "parseMode": "MarkdownV2"
+#   }
+# }
+
+# =============================================================================
+# Telegram Bot 配置
+# =============================================================================
+telegram:
+  # 是否启用 Telegram 渠道
+  enabled: false
+
+  # Bot Token（从 @BotFather 获取）
+  # 格式：123456789:ABCdefGHIjklMNOpqrsTUVwxyz
+  botToken: "YOUR_BOT_TOKEN_HERE"
+
+  # 频道/群组 Chat ID
+  # 频道格式：@channelname 或 -100xxxxxxxxxx
+  # 群组格式：-xxxxxxxxxx
+  chatId: "YOUR_CHAT_ID_HERE"
+
+  # 消息格式
+  parseMode: "MarkdownV2"    # 支持 MarkdownV2 / HTML / 纯文本
+
+  # 消息类型配置
+  messageTypes:
+    dailyReport:
+      enabled: true
+      format: "fullMarkdown"      # 完整 Markdown 报告
+      prependHeader: true         # 添加报告头（日期、类型）
+    eventAlert:
+      enabled: true
+      format: "summary"           # 事件摘要
+      mentionAll: false           # 是否 @all
+    conflictAlert:
+      enabled: true
+      format: "detailed"          # 详细冲突分析
+      priority: "high"            # 高优先级
+    predictionValidation:
+      enabled: true
+      format: "summary"           # 预测验证摘要
+      weeklyOnly: true            # 仅每周推送
+
+  # 速率限制
+  rateLimit:
+    maxMessagesPerMinute: 20      # Telegram 限制：30/分钟
+    maxMessagesPerHour: 500
+    retryOnFailure: true
+    retryDelay: 5                 # 秒
+
+  # 代理配置（如需要）
+  # proxy:
+  #   type: "socks5"
+  #   host: "127.0.0.1"
+  #   port: 1080
+
+# =============================================================================
+# 部署检查清单
+# =============================================================================
+# [ ] 1. 通过 @BotFather 创建 Bot
+# [ ] 2. 获取 Bot Token
+# [ ] 3. 创建 Telegram 频道（如 "AI算力产业监测"）
+# [ ] 4. 将 Bot 添加为频道管理员
+# [ ] 5. 获取频道 Chat ID
+# [ ] 6. 编辑 ~/.openclaw/openclaw.json，添加 telegram 配置
+# [ ] 7. 重启 OpenClaw Gateway
+# [ ] 8. 发送测试消息验证

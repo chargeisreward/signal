@@ -1,0 +1,59 @@
+#!/bin/bash
+# Loop Engineering 产业认知闭环系统 — crontab 配置
+# 安装方式：crontab /home/ubuntu/loopeng/scripts/crontab_loopeng.txt
+
+# 环境变量（确保 python3 在 PATH 中）
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/home/ubuntu/.local/bin
+
+# =============================================================================
+# Loop Engineering 定时任务
+# =============================================================================
+
+# Tier 1 信源拉取：每 30 分钟
+*/30 * * * * cd /home/ubuntu/loopeng && /usr/bin/python3 -m scripts.ingest_sources --tier 1 >> /home/ubuntu/loopeng/logs/cron_ingest_tier1.log 2>&1
+
+# Tier 2 信源拉取：每 2 小时（在整点）
+0 */2 * * * cd /home/ubuntu/loopeng && /usr/bin/python3 -m scripts.ingest_sources --tier 2 >> /home/ubuntu/loopeng/logs/cron_ingest_tier2.log 2>&1
+
+# Tier 3 信源拉取：每 6 小时（在 0 点和 6 点）
+0 */6 * * * cd /home/ubuntu/loopeng && /usr/bin/python3 -m scripts.ingest_sources --tier 3 >> /home/ubuntu/loopeng/logs/cron_ingest_tier3.log 2>&1
+
+# 增量分析（agnisai API 信号抽取 + 产业分析 + 推送）：每小时 15 分
+15 * * * * cd /home/ubuntu/loopeng && /usr/bin/python3 -m scripts.analyze_and_report --limit 30 >> /home/ubuntu/loopeng/logs/cron_analyze.log 2>&1
+
+# 每日信源日报（health check，不推送 IM）：每天 0:00 UTC（北京时间 8:00）
+0 0 * * * cd /home/ubuntu/loopeng && /usr/bin/python3 -m scripts.ingest_sources --daily-report >> /home/ubuntu/loopeng/logs/cron_daily.log 2>&1
+
+# 信息汇总分析日报（推送飞书）：每天 1:00 UTC（北京时间 9:00，在增量分析之后）
+0 1 * * * cd /home/ubuntu/loopeng && set -a && source /home/ubuntu/.openclaw/.env && set +a && /usr/bin/python3 -m scripts.generate_periodic_report --type daily >> /home/ubuntu/loopeng/logs/cron_daily_analysis.log 2>&1
+
+# 预测验证（验证到达验证日期的预测）：每天 2:00 UTC（北京时间 10:00，在日报之后）
+0 2 * * * cd /home/ubuntu/loopeng && set -a && source /home/ubuntu/.openclaw/.env && set +a && /usr/bin/python3 -m scripts.verify_predictions >> /home/ubuntu/loopeng/logs/cron_verify_predictions.log 2>&1
+
+# =============================================================================
+# 反馈分发与财报监控
+# =============================================================================
+
+# 反馈分发调度（路径B：每周一 10:00 UTC，信源+图谱反馈）
+0 10 * * 1 cd /home/ubuntu/loopeng && set -a && source /home/ubuntu/.openclaw/.env && set +a && /usr/bin/python3 -m feedback.feedback_scheduler >> /home/ubuntu/loopeng/logs/cron_feedback_scheduler.log 2>&1
+
+# 财报日历监控（每天 3:00 UTC，检查今日是否有财报发布并同步 SEC 数据）
+0 3 * * * cd /home/ubuntu/loopeng && set -a && source /home/ubuntu/.openclaw/.env && set +a && /usr/bin/python3 -m scripts.fetch_earnings_calendar --check-today >> /home/ubuntu/loopeng/logs/cron_earnings_calendar.log 2>&1
+
+# =============================================================================
+# 周期报告（周报/双周报/月报）
+# =============================================================================
+
+# 周报：每周一 8:00 UTC（北京时间 16:00）
+0 8 * * 1 cd /home/ubuntu/loopeng && set -a && source /home/ubuntu/.openclaw/.env && set +a && /usr/bin/python3 -m scripts.generate_periodic_report --type weekly >> /home/ubuntu/loopeng/logs/cron_weekly.log 2>&1
+
+# 月报：每月 1 日 8:30 UTC
+30 8 1 * * cd /home/ubuntu/loopeng && set -a && source /home/ubuntu/.openclaw/.env && set +a && /usr/bin/python3 -m scripts.generate_periodic_report --type monthly >> /home/ubuntu/loopeng/logs/cron_monthly.log 2>&1
+
+# 双周报：每周三 8:00 UTC
+0 8 * * 3 /home/ubuntu/loopeng/scripts/run_biweekly.sh >> /home/ubuntu/loopeng/logs/cron_biweekly.log 2>&1
+
+# =============================================================================
+# 其他项目（保留原有任务）
+# =============================================================================
+0 7 * * * /home/ubuntu/Horizon/scripts/daily-run.sh >> /home/ubuntu/Horizon/logs/cron.log 2>&1

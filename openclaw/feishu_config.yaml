@@ -1,0 +1,102 @@
+# 飞书机器人配置
+#
+# 云端 OpenClaw 已配置飞书渠道（来源：~/.openclaw/openclaw.json）
+# 本文件记录现有配置和产业分析项目的飞书推送策略。
+#
+# 现有配置（已生效）：
+# "channels": {
+#   "feishu": {
+#     "enabled": true,
+#     "appId": "YOUR_FEISHU_APP_ID",
+#     "appSecret": "YOUR_FEISHU_APP_SECRET"
+#   }
+# }
+
+# =============================================================================
+# 飞书应用配置（云端已配置）
+# =============================================================================
+feishu:
+  # 是否启用飞书渠道（已启用）
+  enabled: true
+
+  # 飞书应用 App ID（已配置）
+  appId: "YOUR_FEISHU_APP_ID"
+
+  # 飞书应用 App Secret（已配置）
+  appSecret: "YOUR_FEISHU_APP_SECRET"
+
+  # 消息推送配置
+  messageTypes:
+    dailyReport:
+      enabled: true
+      format: "interactiveCard"    # 飞书互动卡片格式
+      cardTemplate: "daily_report" # 卡片模板 ID
+    eventAlert:
+      enabled: true
+      format: "interactiveCard"
+      cardTemplate: "event_alert"
+      mentionAll: false
+    conflictAlert:
+      enabled: true
+      format: "interactiveCard"
+      cardTemplate: "conflict_alert"
+      priority: "high"
+    predictionValidation:
+      enabled: true
+      format: "interactiveCard"
+      cardTemplate: "prediction_validation"
+      weeklyOnly: true
+
+  # 推送目标
+  targets:
+    # 群聊推送（需要群的 chat_id）
+    groupChats:
+      - chatId: "YOUR_GROUP_CHAT_ID"    # 替换为实际群聊 ID
+        name: "AI算力产业分析"
+        types: ["dailyReport", "eventAlert", "conflictAlert"]
+    # 个人推送（可选）
+    individuals:
+      - userId: "YOUR_USER_ID"          # 替换为实际用户 open_id
+        types: ["eventAlert", "conflictAlert"]
+
+  # 速率限制
+  rateLimit:
+    maxMessagesPerMinute: 5             # 飞书限制：5/分钟
+    maxMessagesPerHour: 100
+    retryOnFailure: true
+    retryDelay: 3
+
+# =============================================================================
+# 飞书卡片模板设计
+# =============================================================================
+# 日报卡片（daily_report）：
+#   - 标题：AI算力产业日报 | 2026-06-21
+#   - 摘要区：overallStatus + confidence
+#   - 供需分析区：supplyDemandGap + bottlenecks
+#   - 技术路线区：keyFindings
+#   - 预测区：predictions（方向+时间+置信度）
+#   - 操作区：[查看完整报告] [反馈] 按钮
+#
+# 事件告警卡片（event_alert）：
+#   - 标题：⚠️ 事件告警 | HBM产能短缺升级
+#   - 事件信息：metric + company + eventScore
+#   - 影响分析：传导路径 + 受影响公司
+#   - 操作区：[查看详情] [标记已读] 按钮
+#
+# 冲突告警卡片（conflict_alert）：
+#   - 标题：🔴 信号冲突 | HBM产能方向矛盾
+#   - 冲突双方：假设A vs 假设B
+#   - 证据对比：支持信号 vs 反对信号
+#   - 操作区：[人工介入] [忽略] 按钮
+
+# =============================================================================
+# 部署检查清单
+# =============================================================================
+# [x] 1. 飞书应用已创建（appId: YOUR_FEISHU_APP_ID）
+# [x] 2. App Secret 已配置
+# [x] 3. OpenClaw 飞书插件已启用
+# [ ] 4. 创建飞书群聊"AI算力产业分析"
+# [ ] 5. 获取群聊 chat_id
+# [ ] 6. 配置推送目标（更新 targets.groupChats）
+# [ ] 7. 设计飞书卡片模板（可选，使用默认模板）
+# [ ] 8. 发送测试消息验证
